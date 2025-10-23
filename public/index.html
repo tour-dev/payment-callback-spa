@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Payment Callback Handler</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="container">
+      <h1>Payment Callback Handler</h1>
+      <nav>
+        <a href="#/success">Success</a>
+        <a href="#/cancel">Cancel</a>
+        <a href="#/failed">Failed</a>
+      </nav>
+    </header>
+
+    <main id="app" class="container"></main>
+
+    <footer class="container small">
+      <p>
+        Demo SPA. Try routes like:
+        <code
+          >/payment/callback?status=success&transaction_id=TX123&reference=INV-99</code
+        >
+      </p>
+    </footer>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
