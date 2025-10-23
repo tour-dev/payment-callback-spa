@@ -1,9 +1,20 @@
 import express from 'express';
-import path from 'path';
+import path from 'node:path';
 import dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+
 
 dotenv.config();
+
+const LOG_DIR = process.env.LOG_DIR || 'logs';
+const WEBHOOK_LOG = path.join(LOG_DIR, 'webhook.log');
+
+if (!fs.existsSync(LOG_DIR)) {
+  fs.mkdirSync(LOG_DIR, { recursive: true });
+}
+
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -61,6 +72,57 @@ app.get('/payment/callback', (req, res) => {
 
   return res.redirect(`/#/${route}?${params.toString()}`);
 });
+
+/**
+ * Webhook endpoint
+ * - Uses express.raw so we keep the exact body (critical for signature verification).
+ * - Logs to console and to logs/webhook.log (JSON lines).
+ * - Accepts any content-type.
+ */
+app.post(
+  '/payment/webhook',
+  express.raw({ type: '*/*' }),
+  async (req, res) => {
+    try {
+      const rawBody =
+        Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
+
+      // Try to parse JSON for convenience (optional, best-effort)
+      let parsedBody = null;
+      try {
+        parsedBody = JSON.parse(rawBody);
+      } catch (_) {
+        // not JSON; leave parsedBody as null
+      }
+
+      const entry = {
+        ts: new Date().toISOString(),
+        method: req.method,
+        path: req.originalUrl,
+        ip: req.ip,
+        query: req.query,
+        headers: req.headers,
+        bodyRaw: rawBody,
+        bodyParsed: parsedBody
+      };
+
+      // Log to terminal (pretty)
+      console.log('🔔 Webhook received');
+      console.log(JSON.stringify(entry, null, 2));
+
+      // Append to file as JSONL
+      await fsp.appendFile(WEBHOOK_LOG, JSON.stringify(entry) + '\n', 'utf8');
+
+      // Respond OK quickly so gateways don't retry
+      res.status(200).json({ received: true });
+    } catch (err) {
+      console.error('Webhook handler error:', err);
+      // still respond 200 for idempotent gateway behavior; change to 400/500 if you want retries
+      res.status(200).json({ received: false, error: 'log_failed' });
+    }
+  }
+);
+
 
 // ✅ Express 5-safe catch-all for SPA (exclude callback)
 app.get(/^\/(?!payment\/callback).*/, (_req, res) => {
